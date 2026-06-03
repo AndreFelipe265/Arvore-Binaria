@@ -257,7 +257,7 @@ public class MainFrame extends JFrame {
                 panel.setRoot(passo.getRoot());
                 panel.repaint();
                 mostrarPassoAVL(passo);
-                timer.setDelay(passo.getTitulo().equals("Executando rotação") ? 2500 : 1000);
+                timer.setDelay(isPassoRotacao(passo) ? 2500 : 1200);
                 index[0]++;
             } else {
                 timer.stop();
@@ -279,13 +279,13 @@ public class MainFrame extends JFrame {
     }
 
     private void mostrarPassoAVL(AVLService.PassoAVL passo) {
-        String fb = "FB(" + passo.getNoBalanceamento() + ")=" + passo.getFatorBalanceamento();
+        String fb = formatarNoPivo(passo);
         boolean temRotacao = !passo.getRotacao().equals("Nenhuma");
         String rotacoesLabel;
 
         if (passo.getTitulo().equals("Desbalanceamento encontrado")) {
             rotacoesLabel = "Rotações necessárias: ";
-        } else if (passo.getTitulo().equals("Executando rotação")) {
+        } else if (passo.getTitulo().startsWith("Executando rotação")) {
             rotacoesLabel = "Rotação em andamento: ";
         } else {
             rotacoesLabel = "Rotações feitas: ";
@@ -310,6 +310,24 @@ public class MainFrame extends JFrame {
         }
 
         outputArea.setText(texto.toString());
+    }
+
+    private boolean isPassoRotacao(AVLService.PassoAVL passo) {
+        String titulo = passo.getTitulo();
+        return titulo.startsWith("Executando rotação")
+                || titulo.startsWith("Rotação");
+    }
+
+    private String formatarNoPivo(AVLService.PassoAVL passo) {
+        if (passo.getRotacao().equals("Nenhuma")) {
+            return "Balanceado";
+        }
+
+        int fatorBalanceamento = passo.getFatorBalanceamento();
+        String sinal = fatorBalanceamento > 0 ? "+" : "";
+
+        return "Nó " + passo.getNoBalanceamento() + " pivô, FB = "
+                + sinal + fatorBalanceamento;
     }
 
     private void registrarHistoricoAVL(String linhaHistorico) {
@@ -527,6 +545,7 @@ public class MainFrame extends JFrame {
             }
 
             salvarParentesesArquivo(arquivoImagem);
+            salvarHistoricoAVLTxt(arquivoImagem);
 
             String tipo = arvore.obterTipoArvore();
 
@@ -710,6 +729,66 @@ public class MainFrame extends JFrame {
         } catch (IOException e) {
             JOptionPane.showMessageDialog(this,
                     "Erro ao salvar arquivo de parênteses: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean salvarHistoricoAVLArquivo(File arquivoImagem) {
+        if (!isAVL || historicoAVL.isEmpty()) {
+            return true;
+        }
+
+        try {
+            String nome = arquivoImagem.getName();
+            String nomeBase = nome.substring(0, nome.lastIndexOf('.'));
+            File arquivoTxt = new File(arquivoImagem.getParentFile(), nomeBase + "_historico_avl.txt");
+
+            StringBuilder conteudo = new StringBuilder("HistÃ³rico AVL\n\n");
+            for (int i = 0; i < historicoAVL.size(); i++) {
+                conteudo.append(historicoAVL.get(i));
+                if (i < historicoAVL.size() - 1) {
+                    conteudo.append("\n\n");
+                }
+            }
+
+            java.io.FileWriter writer = new java.io.FileWriter(arquivoTxt);
+            writer.write(conteudo.toString());
+            writer.close();
+
+            return true;
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao salvar histÃ³rico AVL: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean salvarHistoricoAVLTxt(File arquivoImagem) {
+        if (!isAVL || historicoAVL.isEmpty()) {
+            return true;
+        }
+
+        try {
+            String nome = arquivoImagem.getName();
+            String nomeBase = nome.substring(0, nome.lastIndexOf('.'));
+            File arquivoTxt = new File(arquivoImagem.getParentFile(), nomeBase + "_historico_avl.txt");
+
+            StringBuilder conteudo = new StringBuilder("Hist\u00F3rico AVL\n\n");
+            for (int i = 0; i < historicoAVL.size(); i++) {
+                conteudo.append(historicoAVL.get(i));
+                if (i < historicoAVL.size() - 1) {
+                    conteudo.append("\n\n");
+                }
+            }
+
+            java.io.FileWriter writer = new java.io.FileWriter(arquivoTxt);
+            writer.write(conteudo.toString());
+            writer.close();
+
+            return true;
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao salvar hist\u00F3rico AVL: " + e.getMessage());
             return false;
         }
     }
