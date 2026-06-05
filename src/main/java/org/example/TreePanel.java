@@ -8,6 +8,7 @@ public class TreePanel extends JPanel {
     private No root;
     private final int NODE_RADIUS = 25;
     private final int LEVEL_HEIGHT = 80;
+    private MainFrame.TipoArvore tipoArvore;
 
     public TreePanel(No root) {
         this.root = root;
@@ -55,7 +56,12 @@ public class TreePanel extends JPanel {
             desenharArvore(g, no.dir, x + distanciaX, childY, distanciaX / 2);
         }
 
-        g.setColor(new Color(122, 12, 166)); // roxo
+        if (tipoArvore == MainFrame.TipoArvore.RED_BLACK) {
+            g.setColor(no.cor == No.Cor.VERMELHO ? Color.RED : Color.BLACK);
+        } else {
+            g.setColor(new Color(122, 12, 166)); // roxo
+        }
+
         g.fillOval(x - NODE_RADIUS, y - NODE_RADIUS,
                 NODE_RADIUS * 2, NODE_RADIUS * 2);
 
@@ -63,7 +69,14 @@ public class TreePanel extends JPanel {
         g.drawOval(x - NODE_RADIUS, y - NODE_RADIUS,
                 NODE_RADIUS * 2, NODE_RADIUS * 2);
 
+        if (tipoArvore == MainFrame.TipoArvore.RED_BLACK && no.cor == No.Cor.PRETO) {
+            g.setColor(Color.WHITE);
+        } else {
+            g.setColor(Color.BLACK);
+        }
+
         String texto = String.valueOf(no.item);
+
         FontMetrics fm = g.getFontMetrics();
 
         int textWidth = fm.stringWidth(texto);
@@ -83,4 +96,7 @@ public class TreePanel extends JPanel {
         this.root = root;
     }
 
+    public void setTipoArvore(MainFrame.TipoArvore tipoArvore) {
+        this.tipoArvore = tipoArvore;
+    }
 }

@@ -282,7 +282,7 @@ public class Tree {
 
     public Tree copiar() {
         Tree nova = new Tree();
-        nova.root = copiarNo(this.root);
+        nova.root = copiar(this.root);
         return nova;
     }
 
@@ -384,16 +384,72 @@ public class Tree {
     }
 
     public No copiar(No no) {
+        return copiar(no, null);
+    }
+
+    public No copiar(No no, No pai) {
         if (no == null) return null;
 
         No novo = new No();
         novo.item = no.item;
         novo.altura = no.altura;
+        novo.cor = no.cor;
+        novo.pai = pai;
 
-        novo.esq = copiar(no.esq);
-        novo.dir = copiar(no.dir);
+        novo.esq = copiar(no.esq, novo);
+        novo.dir = copiar(no.dir, novo);
 
         return novo;
+    }
+
+    // Métodos de rotações que serão usados para a árvore Red-Black
+    public void rotacaoSimplesEsquerdaRB (No x) {
+        No y = x.dir;
+        No t2 = y.esq;
+
+        y.esq = x;
+        x.dir = t2;
+
+        if (t2 != null) {
+            t2.pai = x;
+        }
+
+        y.pai = x.pai;
+
+        if (x.pai == null) {
+            root = y;
+        } else if (x == x.pai.esq) {
+            x.pai.esq = y;
+        } else {
+            x.pai.dir = y;
+        }
+
+        x.pai = y;
+
+    }
+
+    public void rotacaoSimplesDireitaRB(No y) {
+        No x = y.esq;
+        No t2 = x.dir;
+
+        x.dir = y;
+        y.esq = t2;
+
+        if (t2 != null) {
+            t2.pai = y;
+        }
+
+        x.pai = y.pai;
+
+        if (y.pai == null) {
+            root = x;
+        } else if (y == y.pai.esq) {
+            y.pai.esq = x;
+        } else {
+            y.pai.dir = x;
+        }
+
+        y.pai = x;
     }
 
 }

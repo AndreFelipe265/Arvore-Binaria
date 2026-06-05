@@ -20,10 +20,17 @@ public class MainFrame extends JFrame {
     private JTextArea outputArea;
     private JScrollPane scrollPane;
     private boolean isAVL;
+    private TipoArvore tipoArvore;
     private JPanel controlPanel;
     private JLabel statusLabel;
     private boolean emAnimacao = false;
     private List<String> historicoAVL;
+
+    public enum TipoArvore {
+        BST,
+        AVL,
+        RED_BLACK
+    }
 
     private Stack<EstadoAplicacao> undoStack;
     private Stack<EstadoAplicacao> redoStack;
@@ -93,6 +100,7 @@ public class MainFrame extends JFrame {
         add(topPanel, BorderLayout.NORTH);
 
         panel = new TreePanel(arvore.root);
+        panel.setTipoArvore(tipoArvore);
         scrollPane = new JScrollPane(panel);
         add(scrollPane, BorderLayout.CENTER);
 
@@ -157,17 +165,38 @@ public class MainFrame extends JFrame {
     }
 
     private void salvarEstadoParaUndo() {
+        if (arvore.root != null) {
+            System.out.println(
+                    "Salvando estado: raiz "
+                            + arvore.root.item
+                            + " - "
+                            + arvore.root.cor
+            );
+        }
+
         undoStack.push(criarEstadoAtual());
         redoStack.clear();
     }
 
     private EstadoAplicacao criarEstadoAtual() {
-        return new EstadoAplicacao(arvore.copiar(), historicoAVL);
+        return new EstadoAplicacao(arvore.copiar(), historicoAVL, tipoArvore);
     }
 
     private void aplicarEstado(EstadoAplicacao estado) {
         arvore = estado.getArvore();
+
+        if (arvore.root != null) {
+            System.out.println(
+                    "Raiz restaurada: "
+                            + arvore.root.item
+                            + " - "
+                            + arvore.root.cor
+            );
+        }
+
         historicoAVL = new ArrayList<>(estado.getHistoricoAVL());
+        tipoArvore = estado.getTipoArvore();
+
         atualizarVisualizacao();
     }
 
@@ -198,10 +227,16 @@ public class MainFrame extends JFrame {
             int centroY = posicaoAtual.y + viewport.getHeight() / 2;
 
             salvarEstadoParaUndo();
-            if (isAVL) {
+            if (tipoArvore == TipoArvore.AVL) {
                 AVLService avl = new AVLService(arvore);
                 AVLService.ResultadoInsercao resultado = avl.inserirComPassos(valor);
                 animar(resultado);
+            } else if (tipoArvore == TipoArvore.RED_BLACK) {
+                RedBlackService redBlack = new RedBlackService(arvore);
+                redBlack.inserir(valor);
+                panel.setRoot(arvore.root);
+                panel.revalidate();
+                panel.repaint();
             } else {
                 arvore.inserir(valor);
                 panel.setRoot(arvore.root);
@@ -224,7 +259,7 @@ public class MainFrame extends JFrame {
 
             inputField.setText("");
             inputField.requestFocus();
-            if (!isAVL) {
+            if (tipoArvore == TipoArvore.BST) {
                 outputArea.setText("Número " + valor + " inserido com sucesso.");
             }
 
@@ -497,7 +532,7 @@ public class MainFrame extends JFrame {
         redoStack.push(criarEstadoAtual());
         aplicarEstado(undoStack.pop());
 
-        if (isAVL) {
+        if (tipoArvore == TipoArvore.AVL) {
             mostrarHistoricoAVL();
         } else {
             outputArea.setText("Última ação desfeita.");
@@ -513,7 +548,7 @@ public class MainFrame extends JFrame {
         undoStack.push(criarEstadoAtual());
         aplicarEstado(redoStack.pop());
 
-        if (isAVL) {
+        if (tipoArvore == TipoArvore.AVL) {
             mostrarHistoricoAVL();
         } else {
             outputArea.setText("Ação refeita.");
@@ -734,7 +769,7 @@ public class MainFrame extends JFrame {
     }
 
     private boolean salvarHistoricoAVLArquivo(File arquivoImagem) {
-        if (!isAVL || historicoAVL.isEmpty()) {
+        if (tipoArvore == TipoArvore.BST || historicoAVL.isEmpty()) {
             return true;
         }
 
@@ -764,7 +799,7 @@ public class MainFrame extends JFrame {
     }
 
     private boolean salvarHistoricoAVLTxt(File arquivoImagem) {
-        if (!isAVL || historicoAVL.isEmpty()) {
+        if (tipoArvore == TipoArvore.BST || historicoAVL.isEmpty()) {
             return true;
         }
 
@@ -796,23 +831,33 @@ public class MainFrame extends JFrame {
     private static class EstadoAplicacao {
         private final Tree arvore;
         private final List<String> historicoAVL;
+        private final TipoArvore tipoArvore;
 
-        private EstadoAplicacao(Tree arvore, List<String> historicoAVL) {
+        private EstadoAplicacao(
+                Tree arvore,
+                List<String> historicoAVL,
+                TipoArvore tipoArvore) {
+
             this.arvore = arvore;
             this.historicoAVL = new ArrayList<>(historicoAVL);
+            this.tipoArvore = tipoArvore;
         }
 
-        private Tree getArvore() {
-            return arvore;
+        public Tree getArvore() {
+            return arvore.copiar();
         }
 
-        private List<String> getHistoricoAVL() {
-            return historicoAVL;
+        public List<String> getHistoricoAVL() {
+            return new ArrayList<>(historicoAVL);
+        }
+
+        public TipoArvore getTipoArvore() {
+            return tipoArvore;
         }
     }
 
     private void escolherTipoArvore() {
-        String[] opcoes = {"Árvore Binária de Busca", "Árvore Binária AVL"};
+        String[] opcoes = {"Árvore Binária de Busca", "Árvore Binária AVL", "Árvore Rubro-Negra"};
 
         String escolha = (String) JOptionPane.showInputDialog(
                 this,
@@ -829,7 +874,14 @@ public class MainFrame extends JFrame {
             return;
         }
 
-        isAVL = escolha.equals("Árvore Binária AVL");
+        if (escolha.equals("Árvore Binária de Busca")) {
+            tipoArvore = TipoArvore.BST;
+        } else if (escolha.equals("Árvore Binária AVL")) {
+            tipoArvore = TipoArvore.AVL;
+        } else if (escolha.equals("Árvore Rubro-Negra")) {
+            tipoArvore = TipoArvore.RED_BLACK;
+        }
+
     }
 
 }
