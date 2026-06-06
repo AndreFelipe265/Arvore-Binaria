@@ -2,7 +2,6 @@ package org.example;
 
 import java.util.LinkedList;
 import java.util.Queue;
-import java.util.StringTokenizer;
 
 public class Tree {
     public No root;
@@ -222,46 +221,7 @@ public class Tree {
             root = null;
             return;
         }
-        root = parseParenteses(new StringTokenizer(conteudo, "() ", true));
-    }
-
-    private No parseParenteses(StringTokenizer st) {
-        if (!st.hasMoreTokens()) return null;
-
-        String token = st.nextToken();
-        while (token.equals(" ")) {
-            if (!st.hasMoreTokens()) return null;
-            token = st.nextToken();
-        }
-
-        if (token.equals("(")) {
-            if (!st.hasMoreTokens()) return null;
-            token = st.nextToken();
-
-            while (token.equals(" ")) {
-                if (!st.hasMoreTokens()) return null;
-                token = st.nextToken();
-            }
-
-            if (token.equals(")")) {
-                return null;
-            }
-
-            No no = new No();
-            no.item = Long.parseLong(token);
-
-            no.esq = parseParenteses(st);
-            no.dir = parseParenteses(st);
-
-            while (st.hasMoreTokens()) {
-                token = st.nextToken();
-                if (token.equals(")")) break;
-            }
-
-            return no;
-        }
-
-        return null;
+        root = new ParserParenteses(conteudo).parse();
     }
 
     public String gerarParenteses() {
@@ -273,11 +233,114 @@ public class Tree {
             return "()";
         }
 
+        String cor = (no.cor == null || no.cor == No.Cor.PRETO) ? "B" : "R";
         return "("
-                + no.item + " "
+                + no.item + " " + cor + " "
                 + gerarParenteses(no.esq) + " "
                 + gerarParenteses(no.dir)
                 + ")";
+    }
+
+    private static class ParserParenteses {
+        private final String conteudo;
+        private int i;
+
+        private ParserParenteses(String conteudo) {
+            this.conteudo = conteudo;
+        }
+
+        private No parse() {
+            i = 0;
+            No raiz = parseNo(null);
+            return raiz;
+        }
+
+        private No parseNo(No pai) {
+            pularEspacos();
+            if (i >= conteudo.length()) {
+                return null;
+            }
+
+            if (conteudo.charAt(i) != '(') {
+                throw new IllegalArgumentException("Formato inválido: esperado '(' na posição " + i);
+            }
+            i++;
+
+            pularEspacos();
+            if (i < conteudo.length() && conteudo.charAt(i) == ')') {
+                i++;
+                return null;
+            }
+
+            long valor = lerLong();
+            No no = new No();
+            no.item = valor;
+            no.pai = pai;
+            no.cor = No.Cor.PRETO;
+
+            pularEspacos();
+            if (i < conteudo.length()) {
+                char c = conteudo.charAt(i);
+                if ((c == 'R' || c == 'B') && (i + 1 >= conteudo.length() || isSeparador(conteudo.charAt(i + 1)))) {
+                    i++;
+                    no.cor = (c == 'B') ? No.Cor.PRETO : No.Cor.VERMELHO;
+                }
+            }
+
+            no.esq = parseNo(no);
+            no.dir = parseNo(no);
+
+            pularEspacos();
+            if (i >= conteudo.length() || conteudo.charAt(i) != ')') {
+                throw new IllegalArgumentException("Formato inválido: esperado ')' na posição " + i);
+            }
+            i++;
+            return no;
+        }
+
+        private boolean isSeparador(char c) {
+            return c == ' ' || c == '(' || c == ')' || c == '\n' || c == '\r' || c == '\t';
+        }
+
+        private void pularEspacos() {
+            while (i < conteudo.length()) {
+                char c = conteudo.charAt(i);
+                if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+                    i++;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        private long lerLong() {
+            pularEspacos();
+            if (i >= conteudo.length()) {
+                throw new IllegalArgumentException("Formato inválido: esperado número na posição " + i);
+            }
+
+            int inicio = i;
+            if (conteudo.charAt(i) == '-') {
+                i++;
+            }
+
+            boolean leuDigito = false;
+            while (i < conteudo.length()) {
+                char c = conteudo.charAt(i);
+                if (c >= '0' && c <= '9') {
+                    leuDigito = true;
+                    i++;
+                } else {
+                    break;
+                }
+            }
+
+            if (!leuDigito) {
+                throw new IllegalArgumentException("Formato inválido: número inválido na posição " + inicio);
+            }
+
+            return Long.parseLong(conteudo.substring(inicio, i));
+        }
     }
 
     public Tree copiar() {

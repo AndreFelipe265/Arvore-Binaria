@@ -25,6 +25,7 @@ public class MainFrame extends JFrame {
     private JLabel statusLabel;
     private boolean emAnimacao = false;
     private List<String> historicoAVL;
+    private List<String> historicoRB;
 
     public enum TipoArvore {
         BST,
@@ -40,6 +41,7 @@ public class MainFrame extends JFrame {
         undoStack = new Stack<>();
         redoStack = new Stack<>();
         historicoAVL = new ArrayList<>();
+        historicoRB = new ArrayList<>();
 
         statusLabel = new JLabel("Executando balanceamento, aguarde...");
         statusLabel.setForeground(Color.ORANGE);
@@ -179,7 +181,7 @@ public class MainFrame extends JFrame {
     }
 
     private EstadoAplicacao criarEstadoAtual() {
-        return new EstadoAplicacao(arvore.copiar(), historicoAVL, tipoArvore);
+        return new EstadoAplicacao(arvore.copiar(), historicoAVL, historicoRB, tipoArvore);
     }
 
     private void aplicarEstado(EstadoAplicacao estado) {
@@ -195,6 +197,7 @@ public class MainFrame extends JFrame {
         }
 
         historicoAVL = new ArrayList<>(estado.getHistoricoAVL());
+        historicoRB = new ArrayList<>(estado.getHistoricoRB());
         tipoArvore = estado.getTipoArvore();
 
         atualizarVisualizacao();
@@ -202,6 +205,7 @@ public class MainFrame extends JFrame {
 
     private void atualizarVisualizacao() {
         panel.setRoot(arvore.root);
+        panel.setTipoArvore(tipoArvore);
         panel.revalidate();
         panel.repaint();
         inputField.setText("");
@@ -233,10 +237,8 @@ public class MainFrame extends JFrame {
                 animar(resultado);
             } else if (tipoArvore == TipoArvore.RED_BLACK) {
                 RedBlackService redBlack = new RedBlackService(arvore);
-                redBlack.inserir(valor);
-                panel.setRoot(arvore.root);
-                panel.revalidate();
-                panel.repaint();
+                RedBlackService.ResultadoInsercao resultado = redBlack.inserirComPassos(valor);
+                animarRB(resultado);
             } else {
                 arvore.inserir(valor);
                 panel.setRoot(arvore.root);
@@ -313,6 +315,49 @@ public class MainFrame extends JFrame {
         timer.start();
     }
 
+    private void animarRB(RedBlackService.ResultadoInsercao resultado) {
+        List<RedBlackService.PassoRB> passos = resultado.getPassos();
+
+        if (passos.isEmpty()) {
+            return;
+        }
+
+        emAnimacao = true;
+        setUIEnabled(false);
+        entrarModoAnimacao();
+
+        Timer timer = new Timer(1000, null);
+        timer.setInitialDelay(0);
+
+        final int[] index = {0};
+
+        timer.addActionListener(e -> {
+            if (index[0] < passos.size()) {
+                RedBlackService.PassoRB passo = passos.get(index[0]);
+                panel.setRoot(passo.getRoot());
+                panel.repaint();
+                mostrarPassoRB(passo);
+                timer.setDelay(isPassoRotacaoRB(passo) ? 2500 : 1200);
+                index[0]++;
+            } else {
+                timer.stop();
+                panel.setRoot(arvore.root);
+                panel.repaint();
+                registrarHistoricoRB(resultado.getLinhaHistorico());
+
+                emAnimacao = false;
+                setUIEnabled(true);
+                sairModoAnimacao();
+
+                SwingUtilities.invokeLater(() -> {
+                    inputField.requestFocusInWindow();
+                });
+            }
+        });
+
+        timer.start();
+    }
+
     private void mostrarPassoAVL(AVLService.PassoAVL passo) {
         String fb = formatarNoPivo(passo);
         boolean temRotacao = !passo.getRotacao().equals("Nenhuma");
@@ -347,10 +392,41 @@ public class MainFrame extends JFrame {
         outputArea.setText(texto.toString());
     }
 
+    private void mostrarPassoRB(RedBlackService.PassoRB passo) {
+        statusLabel.setText(passo.getTitulo() + " | " + passo.getCaso());
+
+        StringBuilder texto = new StringBuilder();
+        texto.append("Nó inserido: ").append(passo.getValorInserido()).append("\n");
+        texto.append("Posição de inserção: ").append(passo.getPosicaoInsercao()).append("\n");
+        texto.append("Caminho: ").append(passo.getCaminho()).append("\n");
+        texto.append(passo.getFamilia()).append("\n");
+        texto.append("Cor do nó atual: ").append(passo.getCorNoAtual()).append("\n");
+
+        if (passo.getRotacoes() != null && !passo.getRotacoes().equals("nenhuma")) {
+            texto.append("Rotações: ").append(passo.getRotacoes()).append("\n");
+        } else {
+            texto.append("Rotações: nenhuma\n");
+        }
+
+        if (passo.getRecoloracoes() != null && !passo.getRecoloracoes().equals("nenhuma")) {
+            texto.append("Recolorações: ").append(passo.getRecoloracoes());
+        } else {
+            texto.append("Recolorações: nenhuma");
+        }
+
+        outputArea.setText(texto.toString());
+    }
+
     private boolean isPassoRotacao(AVLService.PassoAVL passo) {
         String titulo = passo.getTitulo();
         return titulo.startsWith("Executando rotação")
                 || titulo.startsWith("Rotação");
+    }
+
+    private boolean isPassoRotacaoRB(RedBlackService.PassoRB passo) {
+        String titulo = passo.getTitulo();
+        String rotacoes = passo.getRotacoes();
+        return (rotacoes != null && !rotacoes.equals("nenhuma")) || titulo.contains("Rotação");
     }
 
     private String formatarNoPivo(AVLService.PassoAVL passo) {
@@ -374,6 +450,15 @@ public class MainFrame extends JFrame {
         mostrarHistoricoAVL();
     }
 
+    private void registrarHistoricoRB(String linhaHistorico) {
+        if (linhaHistorico == null || linhaHistorico.isBlank()) {
+            return;
+        }
+
+        historicoRB.add(linhaHistorico);
+        mostrarHistoricoRB();
+    }
+
     private void mostrarHistoricoAVL() {
         if (historicoAVL.isEmpty()) {
             outputArea.setText("Histórico AVL vazio.");
@@ -384,6 +469,24 @@ public class MainFrame extends JFrame {
         for (int i = 0; i < historicoAVL.size(); i++) {
             sb.append(historicoAVL.get(i));
             if (i < historicoAVL.size() - 1) {
+                sb.append("\n\n");
+            }
+        }
+
+        outputArea.setText(sb.toString());
+        outputArea.setCaretPosition(outputArea.getDocument().getLength());
+    }
+
+    private void mostrarHistoricoRB() {
+        if (historicoRB.isEmpty()) {
+            outputArea.setText("Histórico Rubro-Negro vazio.");
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder("Histórico Rubro-Negro\n");
+        for (int i = 0; i < historicoRB.size(); i++) {
+            sb.append(historicoRB.get(i));
+            if (i < historicoRB.size() - 1) {
                 sb.append("\n\n");
             }
         }
@@ -534,6 +637,8 @@ public class MainFrame extends JFrame {
 
         if (tipoArvore == TipoArvore.AVL) {
             mostrarHistoricoAVL();
+        } else if (tipoArvore == TipoArvore.RED_BLACK) {
+            mostrarHistoricoRB();
         } else {
             outputArea.setText("Última ação desfeita.");
         }
@@ -550,6 +655,8 @@ public class MainFrame extends JFrame {
 
         if (tipoArvore == TipoArvore.AVL) {
             mostrarHistoricoAVL();
+        } else if (tipoArvore == TipoArvore.RED_BLACK) {
+            mostrarHistoricoRB();
         } else {
             outputArea.setText("Ação refeita.");
         }
@@ -580,7 +687,11 @@ public class MainFrame extends JFrame {
             }
 
             salvarParentesesArquivo(arquivoImagem);
-            salvarHistoricoAVLTxt(arquivoImagem);
+            if (tipoArvore == TipoArvore.AVL) {
+                salvarHistoricoAVLTxt(arquivoImagem);
+            } else if (tipoArvore == TipoArvore.RED_BLACK) {
+                salvarHistoricoRBTxt(arquivoImagem);
+            }
 
             String tipo = arvore.obterTipoArvore();
 
@@ -606,6 +717,7 @@ public class MainFrame extends JFrame {
         salvarEstadoParaUndo();
         arvore.limpar();
         historicoAVL.clear();
+        historicoRB.clear();
         atualizarVisualizacao();
 
         if (opcao == JOptionPane.NO_OPTION) {
@@ -651,6 +763,7 @@ public class MainFrame extends JFrame {
                 salvarEstadoParaUndo();
                 arvore.carregarParenteses(conteudo.toString());
                 historicoAVL.clear();
+                historicoRB.clear();
                 atualizarVisualizacao();
                 
                 outputArea.setText("Árvore carregada com sucesso de: " + arquivo.getName());
@@ -828,18 +941,51 @@ public class MainFrame extends JFrame {
         }
     }
 
+    private boolean salvarHistoricoRBTxt(File arquivoImagem) {
+        if (tipoArvore == TipoArvore.BST || historicoRB.isEmpty()) {
+            return true;
+        }
+
+        try {
+            String nome = arquivoImagem.getName();
+            String nomeBase = nome.substring(0, nome.lastIndexOf('.'));
+            File arquivoTxt = new File(arquivoImagem.getParentFile(), nomeBase + "_historico_rb.txt");
+
+            StringBuilder conteudo = new StringBuilder("Histórico Rubro-Negro\n\n");
+            for (int i = 0; i < historicoRB.size(); i++) {
+                conteudo.append(historicoRB.get(i));
+                if (i < historicoRB.size() - 1) {
+                    conteudo.append("\n\n");
+                }
+            }
+
+            java.io.FileWriter writer = new java.io.FileWriter(arquivoTxt);
+            writer.write(conteudo.toString());
+            writer.close();
+
+            return true;
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao salvar histórico Rubro-Negro: " + e.getMessage());
+            return false;
+        }
+    }
+
     private static class EstadoAplicacao {
         private final Tree arvore;
         private final List<String> historicoAVL;
+        private final List<String> historicoRB;
         private final TipoArvore tipoArvore;
 
         private EstadoAplicacao(
                 Tree arvore,
                 List<String> historicoAVL,
+                List<String> historicoRB,
                 TipoArvore tipoArvore) {
 
             this.arvore = arvore;
             this.historicoAVL = new ArrayList<>(historicoAVL);
+            this.historicoRB = new ArrayList<>(historicoRB);
             this.tipoArvore = tipoArvore;
         }
 
@@ -849,6 +995,10 @@ public class MainFrame extends JFrame {
 
         public List<String> getHistoricoAVL() {
             return new ArrayList<>(historicoAVL);
+        }
+
+        public List<String> getHistoricoRB() {
+            return new ArrayList<>(historicoRB);
         }
 
         public TipoArvore getTipoArvore() {
@@ -882,6 +1032,10 @@ public class MainFrame extends JFrame {
             tipoArvore = TipoArvore.RED_BLACK;
         }
 
+        if (panel != null) {
+            panel.setTipoArvore(tipoArvore);
+            panel.repaint();
+        }
     }
 
 }
