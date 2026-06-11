@@ -46,7 +46,7 @@ public class RedBlackService {
                     "raiz PRETO"
             );
 
-            return new ResultadoInsercao(passos, criarLinhaHistorico(valor, posicaoInsercao, List.of("raiz PRETO")));
+            return new ResultadoInsercao(passos, criarLinhaHistorico(valor, posicaoInsercao, List.of("raiz PRETO"), novo));
         }
 
         No atual = arvore.root;
@@ -115,7 +115,7 @@ public class RedBlackService {
             );
         }
 
-        return new ResultadoInsercao(passos, criarLinhaHistorico(valor, posicaoInsercao, operacoes));
+        return new ResultadoInsercao(passos, criarLinhaHistorico(valor, posicaoInsercao, operacoes, novo));
     }
 
     private void corrigirInsercaoComPassos(No no,
@@ -439,24 +439,46 @@ public class RedBlackService {
         return no.cor == No.Cor.PRETO ? "PRETO" : "VERMELHO";
     }
 
-    private String criarLinhaHistorico(Long valor, String posicaoInsercao, List<String> operacoes) {
+    private String criarLinhaHistorico(Long valor, String posicaoInsercao, List<String> operacoes, No noInserido) {
         StringBuilder sb = new StringBuilder();
         sb.append("Nó ").append(valor).append(" inserido.\n");
         sb.append("Posição de inserção: ").append(posicaoInsercao).append(".\n");
+        
+        // Incluir cor do pai e do tio (se existir)
+        if (noInserido.pai != null) {
+            String corPai = noInserido.pai.cor == No.Cor.PRETO ? "Preto" : "Vermelho";
+            sb.append("Cor do pai (").append(noInserido.pai.item).append("): ").append(corPai).append(".\n");
+            
+            No tio = getTio(noInserido);
+            if (tio != null) {
+                String corTio = tio.cor == No.Cor.PRETO ? "Preto" : "Vermelho";
+                sb.append("Cor do tio (").append(tio.item).append("): ").append(corTio).append(".\n");
+            } else {
+                sb.append("Tio: não existe (considerado Preto).\n");
+            }
+        }
 
         if (operacoes == null || operacoes.isEmpty()) {
-            sb.append("Correções: nenhuma (pai preto).");
+            sb.append("\nExplicação: Nenhuma correção necessária, pois o pai é Preto. As propriedades da árvore Rubro-Negra são mantidas.");
             return sb.toString();
         }
 
-        sb.append("Correções: ");
+        sb.append("\nExplicação das correções:\n");
         for (int i = 0; i < operacoes.size(); i++) {
-            sb.append(operacoes.get(i));
+            String operacao = operacoes.get(i);
+            sb.append("- ").append(operacao);
+            
+            // Adicionar explicação para cada tipo de operação
+            if (operacao.contains("recoloriu")) {
+                sb.append(" (Recoloração aplicada porque o pai e o tio são Vermelhos, violando a propriedade que não permite dois nós Vermelhos consecutivos).");
+            } else if (operacao.contains("rotação")) {
+                sb.append(" (Rotação aplicada porque o pai é Vermelho e o tio é Preto, para reestabelecer o balanceamento da árvore).");
+            }
+            
             if (i < operacoes.size() - 1) {
-                sb.append("; ");
+                sb.append("\n");
             }
         }
-        sb.append(".");
         return sb.toString();
     }
 
